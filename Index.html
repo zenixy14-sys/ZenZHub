@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MiniStream — Demo Streaming UI</title>
+<meta name="description" content="Demo Crunchyroll-like UI (frontend template). Use only licensed videos." />
+<style>
+  :root{
+    --bg:#071021; --card:#0E1620; --muted:#98A9BB;
+    --accent:#FF7A59; --accent-2:#7B61FF; --glass:rgba(255,255,255,0.03);
+    --radius:12px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0;font-family:Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue"; background:linear-gradient(180deg,#061018 0%, #071021 100%); color:#E6F0F8}
+  a{color:inherit;text-decoration:none}
+  header{position:fixed;inset:0 0 auto 0;height:72px;display:flex;align-items:center;justify-content:space-between;padding:12px 24px;z-index:40;backdrop-filter:blur(6px);background:linear-gradient(180deg, rgba(5,8,12,0.45), rgba(5,8,12,0.15))}
+  .brand{display:flex;gap:12px;align-items:center;font-weight:700;font-size:1.1rem}
+  .brand .logo{width:44px;height:44px;border-radius:8px;background:linear-gradient(90deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:#071017;font-weight:800}
+  nav {display:flex;gap:12px;align-items:center}
+  nav a.navlink{color:var(--muted);padding:8px 10px;border-radius:8px}
+  nav a.navlink:hover{color:white}
+  .controls{display:flex;gap:10px;align-items:center}
+  .btn{padding:10px 14px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:#071017;font-weight:700;border:0;cursor:pointer}
+  .ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px 10px;border-radius:10px;color:var(--muted)}
+  main{padding:110px 28px 60px;max-width:1200px;margin:0 auto}
+  .hero{display:flex;gap:20px;align-items:center;margin-bottom:26px}
+  .hero .feature{flex:1;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:24px;display:flex;gap:20px;align-items:center}
+  .poster{width:220px;height:120px;border-radius:8px;object-fit:cover;box-shadow:0 14px 40px rgba(0,0,0,0.5)}
+  .feature h2{margin:0;font-size:1.4rem}
+  .feature p{color:var(--muted);margin:8px 0 12px}
+  .searchbar{margin-bottom:18px;display:flex;gap:12px;align-items:center}
+  .searchbar input{flex:1;padding:12px 14px;border-radius:10px;background:var(--card);border:1px solid var(--glass);color:var(--muted)}
+  .filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  .chip{padding:8px 12px;border-radius:999px;background:transparent;border:1px solid rgba(255,255,255,0.03);color:var(--muted);cursor:pointer}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+  .card{background:linear-gradient(180deg, rgba(255,255,255,0.01), transparent);border-radius:10px;padding:10px;border:1px solid var(--glass)}
+  .thumb{width:100%;height:110px;border-radius:8px;object-fit:cover}
+  .title{font-weight:700;margin-top:8px;font-size:0.95rem}
+  .meta{color:var(--muted);font-size:0.85rem}
+  footer{padding:18px;text-align:center;color:var(--muted);font-size:0.9rem;margin-top:40px}
+  /* player modal */
+  .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,0.6);z-index:80;padding:22px}
+  .player{width:100%;max-width:980px;background:#02060B;border-radius:12px;padding:12px;box-shadow:0 20px 80px rgba(0,0,0,0.6)}
+  .player .close{float:right;background:transparent;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+  .player iframe, .player video{width:100%;height:540px;border-radius:8px;background:black}
+  .row{display:flex;gap:10px;align-items:center}
+  .watch-actions{display:flex;gap:8px;margin-top:8px}
+  /* small screens */
+  @media (max-width:880px){
+    .poster{display:none}
+    .player iframe, .player video{height:320px}
+    header{padding:8px 12px}
+    main{padding:100px 14px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">K</div>
+    <div>
+      MiniStream
+      <div style="font-size:0.75rem;color:var(--muted);font-weight:600">Demo streaming UI</div>
+    </div>
+  </div>
+
+  <nav>
+    <a class="navlink" href="#home" onclick="route('#home')">Home</a>
+    <a class="navlink" href="#browse" onclick="route('#browse')">Browse</a>
+    <a class="navlink" href="#mylist" onclick="route('#mylist')">My List</a>
+    <a class="navlink" href="#about" onclick="route('#about')">About</a>
+  </nav>
+
+  <div class="controls">
+    <input id="quickSearch" placeholder="Search titles..." style="padding:8px 10px;border-radius:10px;background:var(--card);border:1px solid var(--glass);color:var(--muted)">
+    <button class="ghost" id="loginBtn">Sign in</button>
+    <button class="btn" id="subscribeBtn">Subscribe</button>
+  </div>
+</header>
+
+<main id="app">
+  <!-- Home / Featured -->
+  <section id="homeView">
+    <div class="hero">
+      <div class="feature">
+        <img class="poster" src="https://picsum.photos/seed/stream1/440/250" alt="featured">
+        <div style="flex:1">
+          <h2 id="featTitle">Featured: Neo City Chronicles</h2>
+          <p id="featDesc">A short demo description for the featured show. This is a UI demo — use licensed content only.</p>
+          <div class="watch-actions">
+            <button class="btn" onclick="playItem(sampleData[0])">Play</button>
+            <button class="ghost" onclick="addToList(sampleData[0])">+ My List</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="searchbar">
+      <input id="homeSearch" placeholder="Search shows, e.g., anime, action..." />
+      <div style="min-width:160px;text-align:right;color:var(--muted)">Browse demo catalogue below</div>
+    </div>
+
+    <div class="filters" id="homeFilters"></div>
+
+    <h3 style="margin-bottom:10px">Popular</h3>
+    <div class="grid" id="catalogGrid"></div>
+  </section>
+
+  <!-- Browse -->
+  <section id="browseView" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <h2>Browse Catalog</h2>
+      <div style="color:var(--muted)">Filter & Search demo</div>
+    </div>
+    <div class="searchbar">
+      <input id="browseSearch" placeholder="Search titles..." />
+      <div style="display:flex;gap:8px">
+        <select id="genreFilter"><option value="">All genres</option></select>
+        <select id="yearFilter"><option value="">All years</option></select>
+      </div>
+    </div>
+    <div class="grid" id="browseGrid"></div>
+    <div style="margin-top:18px;text-align:center">
+      <button class="nav-action ghost" onclick="route('#home')">← Previous</button>
+      <button class="nav-action ghost" onclick="route('#mylist')">Next →</button>
+    </div>
+  </section>
+
+  <!-- My List -->
+  <section id="mylistView" style="display:none">
+    <h2>My Watchlist</h2>
+    <div class="grid" id="listGrid"></div>
+    <div style="margin-top:18px;text-align:center">
+      <button class="nav-action ghost" onclick="route('#browse')">← Previous</button>
+      <button class="nav-action ghost" onclick="route('#about')">Next →</button>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="aboutView" style="display:none">
+    <h2>About Demo</h2>
+    <p style="color:var(--muted)">This is a frontend mockup inspired by streaming UIs. To show real video content you must use licensed sources or official embeds (YouTube, Vimeo, or your streaming provider).</p>
+    <p style="color:var(--muted)">Features: catalog, player modal (embed), watchlist (localStorage), search and filters.</p>
+    <div style="margin-top:18px">
+      <button class="nav-action ghost" onclick="route('#mylist')">← Previous</button>
+      <button class="nav-action ghost" onclick="route('#home')">Home</button>
+    </div>
+  </section>
+</main>
+
+<!-- Player modal -->
+<div class="modal" id="playerModal" aria-hidden="true">
+  <div class="player" role="dialog" aria-modal="true">
+    <button class="close" onclick="closePlayer()">✕</button>
+    <div id="playerContainer">
+      <!-- iframe or video will be injected here -->
+    </div>
+    <div style="margin-top:8px;display:flex;justify-content:space-between;align-items:center">
+      <div id="playerTitle" style="font-weight:700"></div>
+      <div style="color:var(--muted)">Demo player — replace with licensed stream</div>
+    </div>
+  </div>
+</div>
+
+<footer>© 2025 MiniStream — Demo only. Use licensed content only.</footer>
+
+<script>
+/* ---------- Sample data (replace with your catalog JSON / API) ---------- */
+const sampleData = [
+  { id: 's1', title:'Neo City Chronicles', year:2024, genres:['Action','Sci-Fi'], poster:'https://picsum.photos/seed/neo/400/240', desc:'A neon city adventure.', srcType:'youtube', src:'https://www.youtube.com/embed/YE7VzlLtp-4' },
+  { id: 's2', title:'Skybound Tales', year:2022, genres:['Adventure','Fantasy'], poster:'https://picsum.photos/seed/sky/400/240', desc:'Sky islands & quests.', srcType:'mp4', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  { id: 's3', title:'Midnight Runner', year:2021, genres:['Thriller'], poster:'https://picsum.photos/seed/mid/400/240', desc:'A chase through the city.', srcType:'youtube', src:'https://www.youtube.com/embed/YE7VzlLtp-4' },
+  { id: 's4', title:'Studio Slice', year:2020, genres:['Slice of Life'], poster:'https://picsum.photos/seed/stu/400/240', desc:'Daily life stories.', srcType:'mp4', src:'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4' },
+  // add more items...
+];
+
+/* ---------- State & utils ---------- */
+let watchlist = JSON.parse(localStorage.getItem('mini_watchlist')||'[]');
+
+function saveWatchlist(){ localStorage.setItem('mini_watchlist', JSON.stringify(watchlist)); renderMyList(); }
+
+function addToList(item){
+  if(!watchlist.find(x=>x.id===item.id)){ watchlist.push(item); saveWatchlist(); alert('Added to My List'); }
+  else { alert('Already in My List'); }
+}
+function removeFromList(id){ watchlist=watchlist.filter(x=>x.id!==id); saveWatchlist(); }
+
+/* ---------- Rendering ---------- */
+const catalogGrid = document.getElementById('catalogGrid');
+const browseGrid = document.getElementById('browseGrid');
+const listGrid = document.getElementById('listGrid');
+const genreSet = new Set();
+
+function makeCard(item){
+  const div = document.createElement('div'); div.className='card';
+  div.innerHTML = `
+    <img class="thumb" src="${item.poster}" alt="${item.title}">
+    <div class="title">${item.title}</div>
+    <div class="meta">${item.year} • ${item.genres.join(', ')}</div>
+    <div style="margin-top:8px;display:flex;gap:8px">
+      <button class="btn" onclick='playItem(${JSON.stringify(item).replaceAll("'", "\\'")})'>Play</button>
+      <button class="ghost" onclick='addToList(${JSON.stringify(item).replaceAll("'", "\\'")})'>+ List</button>
+    </div>
+  `;
+  return div;
+}
+
+function renderCatalog(list){
+  catalogGrid.innerHTML=''; list.forEach(it=>catalogGrid.appendChild(makeCard(it)));
+  browseGrid.innerHTML=''; list.forEach(it=>browseGrid.appendChild(makeCard(it)));
+}
+function renderMyList(){
+  listGrid.innerHTML=''; if(watchlist.length===0){ listGrid.innerHTML='<div style="color:var(--muted)">Your list is empty.</div>'; return; }
+  watchlist.forEach(it=>{
+    const div = document.createElement('div'); div.className='card';
+    div.innerHTML = `
+      <img class="thumb" src="${it.poster}" alt="${it.title}">
+      <div class="title">${it.title}</div>
+      <div class="meta">${it.year} • ${it.genres.join(', ')}</div>
+      <div style="margin-top:8px;display:flex;gap:8px">
+        <button class="btn" onclick='playItem(${JSON.stringify(it).replaceAll("'", "\\'")})'>Play</button>
+        <button class="ghost" onclick='removeFromList("${it.id}")'>Remove</button>
+      </div>
+    `;
+    listGrid.appendChild(div);
+  });
+}
+
+/* ---------- Filters ---------- */
+function buildFilters(){
+  const fdiv = document.getElementById('homeFilters'); fdiv.innerHTML='';
+  sampleData.forEach(i=>i.genres.forEach(g=>genreSet.add(g)));
+  genreSet.forEach(g=>{
+    const b = document.createElement('button'); b.className='chip'; b.textContent=g;
+    b.onclick = ()=>{ document.getElementById('homeSearch').value=g; applySearch(); };
+    fdiv.appendChild(b);
+  });
+}
+
+/* ---------- Player ---------- */
+const playerModal = document.getElementById('playerModal');
+const playerContainer = document.getElementById('playerContainer');
+const playerTitle = document.getElementById('playerTitle');
+function playItem(item){
+  // clear
+  playerContainer.innerHTML='';
+  playerTitle.textContent = item.title;
+  if(item.srcType==='youtube'){
+    // embed youtube safely (use embed URL)
+    const ifr = document.createElement('iframe');
+    ifr.src = item.src + '?rel=0&autoplay=1';
+    ifr.allow = 'accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture';
+    ifr.allowFullscreen = true;
+    playerContainer.appendChild(ifr);
+  } else if(item.srcType==='mp4'){
+    const v = document.createElement('video');
+    v.controls = true; v.autoplay = true; v.src = item.src; playerContainer.appendChild(v);
+  } else {
+    playerContainer.textContent = 'Unsupported source type';
+  }
+  playerModal.style.display='flex';
+  playerModal.setAttribute('aria-hidden','false');
+}
+function closePlayer(){ playerModal.style.display='none'; playerContainer.innerHTML=''; playerModal.setAttribute('aria-hidden','true'); }
+
+/* ---------- Search & routing ---------- */
+function applySearch(){
+  const q = (document.getElementById('homeSearch').value || document.getElementById('browseSearch').value || document.getElementById('quickSearch').value || '').toLowerCase();
+  const genre = document.getElementById('genreFilter')?document.getElementById('genreFilter').value:'';
+  const year = document.getElementById('yearFilter')?document.getElementById('yearFilter').value:'';
+  let res = sampleData.filter(i=>i.title.toLowerCase().includes(q) || i.genres.join(' ').toLowerCase().includes(q));
+  if(genre) res = res.filter(i=>i.genres.includes(genre));
+  if(year) res = res.filter(i=>String(i.year)===year);
+  renderCatalog(res);
+  renderBrowseGrid(res);
+}
+function renderBrowseGrid(list){
+  browseGrid.innerHTML=''; list.forEach(it=>browseGrid.appendChild(makeCard(it)));
+}
+document.getElementById('homeSearch').addEventListener('input', applySearch);
+document.getElementById('browseSearch').addEventListener('input', applySearch);
+document.getElementById('quickSearch').addEventListener('input', applySearch);
+
+/* populate genre & year dropdown */
+function populateFilters(){
+  const genres = Array.from(genreSet);
+  const genreFilter = document.getElementById('genreFilter');
+  genres.forEach(g=>genreFilter.innerHTML += `<option value="${g}">${g}</option>`);
+  const years = Array.from(new Set(sampleData.map(i=>i.year))).sort((a,b)=>b-a);
+  const yearFilter = document.getElementById('yearFilter');
+  years.forEach(y=>yearFilter.innerHTML += `<option value="${y}">${y}</option>`);
+  genreFilter.addEventListener('change', applySearch);
+  yearFilter.addEventListener('change', applySearch);
+}
+
+/* ---------- routing simple hash router ---------- */
+function route(hash){
+  document.querySelectorAll('main section').forEach(s=>s.style.display='none');
+  if(!hash || hash==='#home') document.getElementById('homeView').style.display='block';
+  else if(hash==='#browse') document.getElementById('browseView').style.display='block';
+  else if(hash==='#mylist') document.getElementById('mylistView').style.display='block';
+  else if(hash==='#about') document.getElementById('aboutView').style.display='block';
+  window.location.hash = hash;
+}
+window.addEventListener('hashchange', ()=>route(location.hash));
+document.addEventListener('click', (e)=>{ if(e.target === playerModal) closePlayer(); });
+
+/* ---------- init ---------- */
+(function init(){
+  buildFilters();
+  populateFilters();
+  renderCatalog(sampleData);
+  renderBrowseGrid(sampleData);
+  renderMyList();
+  // default route
+  route(location.hash || '#home');
+})();
+</script>
+</body>
+  </html>
